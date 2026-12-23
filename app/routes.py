@@ -1,7 +1,7 @@
 import os
 import requests
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from io import BytesIO
@@ -69,11 +69,37 @@ def assigned_site_id():
 def site_context():
     sid = assigned_site_id()
 
-    if current_user.role == "admin" and not sid:
-        flash("Select a site from the dashboard.", "warning")
-        return None, redirect(url_for("auth.dashboard"))
+    if current_user.role == "admin":
+        site = Site.query.filter_by(
+            id=sid,
+            active=True
+        ).first() if sid else None
 
-    return sid, None
+        if not site:
+            endpoint = request.endpoint or ""
+
+            if "stock_ledger" in endpoint:
+                target_endpoint = "auth.stock_ledger"
+                page_title = "HSD Stock Ledger"
+            else:
+                target_endpoint = "auth.entries"
+                page_title = "Daily Operations"
+
+            selection_response = render_template(
+                "site_selection.html",
+                sites=Site.query.filter_by(active=True).order_by(Site.name).all(),
+                target_url=url_for(target_endpoint),
+                page_title=page_title
+            )
+
+            return None, selection_response
+
+        return site.id, None
+
+    if not current_user.site_id:
+        abort(403)
+
+    return current_user.site_id, None
 
 
 # --------------------------------------------------
@@ -122,17 +148,25 @@ def logout():
 @login_required
 def dashboard():
     is_admin = current_user.role == "admin"
+    today = date.today()
+    period_start = today - timedelta(days=29)
 
     sites = (
-        Site.query.filter_by(active=True)
-        .order_by(Site.name)
-        .all()
-        if is_admin
-        else []
+        Site.query.filter_by(active=True).order_by(Site.name).all()
+        if is_admin else []
     )
 
+    selected_site_id = None
+
     if is_admin:
-        site_ids = [site.id for site in sites]
+        all_site_ids = [site.id for site in sites]
+        requested_site_id = request.args.get("site_id", type=int)
+
+        if requested_site_id in all_site_ids:
+            selected_site_id = requested_site_id
+            site_ids = [requested_site_id]
+        else:
+            site_ids = all_site_ids
     else:
         site_ids = [current_user.site_id] if current_user.site_id else []
 
@@ -141,18 +175,26 @@ def dashboard():
     current_stock = Decimal("0")
     total_entries = 0
 
+    period_received = Decimal("0")
+    period_used = Decimal("0")
+    period_trips = Decimal("0")
+    period_tonnage = Decimal("0")
+
+    hsd_rows = []
+    vehicle_rows = []
+
     if site_ids:
         total_received = (
             db.session.query(func.coalesce(func.sum(DailyHSD.received_hsd), 0))
             .filter(DailyHSD.site_id.in_(site_ids))
             .scalar()
-        )
+        ) or Decimal("0")
 
         total_used = (
             db.session.query(func.coalesce(func.sum(DailyHSD.used_hsd), 0))
             .filter(DailyHSD.site_id.in_(site_ids))
             .scalar()
-        )
+        ) or Decimal("0")
 
         total_entries = VehicleEntry.query.filter(
             VehicleEntry.site_id.in_(site_ids)
@@ -167,14 +209,139 @@ def dashboard():
             if latest_stock:
                 current_stock += latest_stock.balance_hsd or Decimal("0")
 
-    stats = {
-        "total_received": total_received or Decimal("0"),
-        "total_used": total_used or Decimal("0"),
-        "current_stock": current_stock,
-        "total_entries": total_entries,
+        hsd_rows = DailyHSD.query.filter(
+            DailyHSD.site_id.in_(site_ids),
+            DailyHSD.entry_date >= period_start,
+            DailyHSD.entry_date <= today
+        ).order_by(DailyHSD.entry_date).all()
+
+        vehicle_rows = VehicleEntry.query.filter(
+            VehicleEntry.site_id.in_(site_ids),
+            VehicleEntry.entry_date >= period_start,
+            VehicleEntry.entry_date <= today
+        ).order_by(VehicleEntry.entry_date, VehicleEntry.id).all()
+
+    # Last 30 days diesel totals
+    daily_data = {}
+
+    for i in range(30):
+        day = period_start + timedelta(days=i)
+        daily_data[day.isoformat()] = {
+            "received": 0.0,
+            "used": 0.0,
+            "trips": 0.0,
+            "tonnage": 0.0,
+        }
+
+    for row in hsd_rows:
+        key = row.entry_date.isoformat()
+        daily_data[key]["received"] += float(row.received_hsd or 0)
+        daily_data[key]["used"] += float(row.used_hsd or 0)
+
+        period_received += row.received_hsd or Decimal("0")
+        period_used += row.used_hsd or Decimal("0")
+
+    # Vehicle category and breakdown analytics
+    category_data = {}
+    breakdown_keywords = (
+        "breakdown", "break down", "not working", "repair",
+        "puncture", "engine problem", "starting problem",
+        "out of order", "under maintenance"
+    )
+
+    breakdown_entries = []
+    active_entries = 0
+
+    for row in vehicle_rows:
+        key = row.entry_date.isoformat()
+        category = (row.vehicle_no or "Others").strip().upper()
+        remarks = (row.remarks or "").lower()
+
+        is_breakdown = any(word in remarks for word in breakdown_keywords)
+
+        if is_breakdown:
+            breakdown_entries.append(row)
+        else:
+            active_entries += 1
+
+        if category not in category_data:
+            category_data[category] = {
+                "entries": 0,
+                "breakdowns": 0,
+                "hsd": 0.0,
+                "trips": 0.0,
+                "tonnage": 0.0,
+            }
+
+        item = category_data[category]
+        item["entries"] += 1
+        item["breakdowns"] += int(is_breakdown)
+        item["hsd"] += float(row.hsd or 0)
+        item["trips"] += float(row.trips or 0)
+        item["tonnage"] += float(row.tonnage or 0)
+
+        daily_data[key]["trips"] += float(row.trips or 0)
+        daily_data[key]["tonnage"] += float(row.tonnage or 0)
+
+        period_trips += row.trips or Decimal("0")
+        period_tonnage += row.tonnage or Decimal("0")
+
+    chart_data = {
+        "dates": list(daily_data.keys()),
+        "received": [v["received"] for v in daily_data.values()],
+        "used": [v["used"] for v in daily_data.values()],
+        "trips": [v["trips"] for v in daily_data.values()],
+        "tonnage": [v["tonnage"] for v in daily_data.values()],
+        "categories": list(category_data.keys()),
+        "category_hsd": [v["hsd"] for v in category_data.values()],
+        "category_trips": [v["trips"] for v in category_data.values()],
+        "category_tonnage": [v["tonnage"] for v in category_data.values()],
     }
 
-    return render_template("dashboard.html", sites=sites, stats=stats)
+    vehicle_stats = [
+        {"name": name, **values}
+        for name, values in sorted(
+            category_data.items(),
+            key=lambda item: item[1]["hsd"],
+            reverse=True
+        )
+    ]
+
+    recent_breakdowns = sorted(
+        breakdown_entries,
+        key=lambda row: (row.entry_date, row.id),
+        reverse=True
+    )[:10]
+
+    stats = {
+        "total_received": total_received,
+        "total_used": total_used,
+        "current_stock": current_stock,
+        "total_entries": total_entries,
+        "period_received": period_received,
+        "period_used": period_used,
+        "period_trips": period_trips,
+        "period_tonnage": period_tonnage,
+        "period_entries": len(vehicle_rows),
+        "active_entries": active_entries,
+        "breakdown_entries": len(breakdown_entries),
+        "breakdown_rate": (
+            round(len(breakdown_entries) * 100 / len(vehicle_rows), 1)
+            if vehicle_rows else 0
+        ),
+    }
+
+    return render_template(
+        "dashboard.html",
+        sites=sites,
+        stats=stats,
+        chart_data=chart_data,
+        vehicle_stats=vehicle_stats,
+        recent_breakdowns=recent_breakdowns,
+        selected_site_id=selected_site_id,
+        period_start=period_start,
+        period_end=today,
+    )
 
 # --------------------------------------------------
 # SUPERSET EMBEDDED ANALYTICS
@@ -183,18 +350,28 @@ def dashboard():
 @bp.get("/superset/guest-token")
 @admin_required
 def superset_guest_token():
-    superset_url = os.environ.get("SUPERSET_URL")
+    superset_url = os.environ.get("SUPERSET_URL", "").rstrip("/")
     guest_token_url = os.environ.get("SUPERSET_GUEST_TOKEN_URL")
     dashboard_id = os.environ.get("SUPERSET_DASHBOARD_ID")
     username = os.environ.get("SUPERSET_USERNAME")
     password = os.environ.get("SUPERSET_PASSWORD")
 
-    if not all([superset_url, guest_token_url, dashboard_id, username, password]):
-        return jsonify({"error": "Superset configuration is incomplete"}), 500
+    if not all([
+        superset_url,
+        guest_token_url,
+        dashboard_id,
+        username,
+        password
+    ]):
+        return jsonify({
+            "error": "Superset configuration is incomplete"
+        }), 500
 
     try:
-        login_response = requests.post(
-            f"{superset_url.rstrip('/')}/api/v1/security/login/",
+        session = requests.Session()
+
+        login_response = session.post(
+            f"{superset_url}/api/v1/security/login",
             json={
                 "username": username,
                 "password": password,
@@ -204,17 +381,36 @@ def superset_guest_token():
             timeout=15,
         )
         login_response.raise_for_status()
+
         access_token = login_response.json()["access_token"]
 
-        token_response = requests.post(
-            guest_token_url,
+        csrf_response = session.get(
+            f"{superset_url}/api/v1/security/csrf_token/",
             headers={
-                "Authorization": f"Bearer {access_token}",
-                "Content-Type": "application/json",
+                "Authorization": f"Bearer {access_token}"
             },
+            timeout=15,
+        )
+        csrf_response.raise_for_status()
+
+        csrf_token = csrf_response.json()["result"]
+
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "X-CSRFToken": csrf_token,
+            "Referer": f"{superset_url}/",
+            "Content-Type": "application/json",
+        }
+
+        token_response = session.post(
+            guest_token_url,
+            headers=headers,
             json={
                 "resources": [
-                    {"type": "dashboard", "id": dashboard_id}
+                    {
+                        "type": "dashboard",
+                        "id": dashboard_id
+                    }
                 ],
                 "rls": [],
                 "user": {
@@ -225,12 +421,21 @@ def superset_guest_token():
         )
         token_response.raise_for_status()
 
-        return jsonify({"token": token_response.json()["token"]})
+        return jsonify({
+            "token": token_response.json()["token"]
+        })
 
     except requests.RequestException:
-        return jsonify({"error": "Unable to connect to Superset"}), 502
+        return jsonify({
+            "error": "Unable to connect to Superset"
+        }), 502
+
     except (KeyError, ValueError):
-        return jsonify({"error": "Invalid response from Superset"}), 502
+        return jsonify({
+            "error": "Invalid response from Superset"
+        }), 502
+
+
 # --------------------------------------------------
 # SITE MANAGEMENT
 # --------------------------------------------------
@@ -305,6 +510,66 @@ def users():
         "users.html",
         users=User.query.order_by(User.id.desc()).all(),
         sites=Site.query.filter_by(active=True).all()
+    )
+
+
+# --------------------------------------------------
+# DELETE INDIVIDUAL VEHICLE ENTRY
+# --------------------------------------------------
+
+@bp.route("/entries/<int:vehicle_id>/delete", methods=["POST"])
+@login_required
+def delete_vehicle_entry(vehicle_id):
+
+    sid = assigned_site_id()
+
+    vehicle = VehicleEntry.query.filter_by(
+        id=vehicle_id,
+        site_id=sid
+    ).first_or_404()
+
+    entry_date = vehicle.entry_date
+
+    try:
+        VehicleEntry.query.filter_by(
+            id=vehicle_id,
+            site_id=sid
+        ).delete(synchronize_session=False)
+
+        stock = DailyHSD.query.filter_by(
+            site_id=sid,
+            entry_date=entry_date
+        ).first()
+
+        if stock:
+            total_used = db.session.query(
+                func.coalesce(func.sum(VehicleEntry.hsd), 0)
+            ).filter_by(
+                site_id=sid,
+                entry_date=entry_date
+            ).scalar()
+
+            stock.used_hsd = total_used
+            stock.balance_hsd = (
+                stock.opening_hsd
+                + stock.received_hsd
+                - total_used
+            )
+
+        db.session.commit()
+
+        flash("Vehicle entry permanently deleted.", "success")
+
+    except Exception:
+        db.session.rollback()
+        raise
+
+    return redirect(
+        url_for(
+            "auth.entries",
+            site_id=sid if current_user.role == "admin" else None,
+            date=entry_date.isoformat()
+        )
     )
 
 

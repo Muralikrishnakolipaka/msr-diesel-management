@@ -85,7 +85,7 @@
         <h5 class="fw-bold mb-3">Vehicle Details</h5>
 
         <div class="table-responsive">
-            <table class="table table-bordered align-middle">
+            <table class="table table-bordered align-middle" style="min-width:1300px;">
                 <thead class="table-light">
                     <tr>
                         <th>S.No</th>
@@ -104,9 +104,20 @@
                 <tbody id="rows">
                     {% if saved_vehicles %}
                         {% for vehicle in saved_vehicles %}
-                        <tr class="vehicle-row">
+                        <tr class="vehicle-row saved-vehicle-row" data-vehicle-id="{{ vehicle.id }}">
                             <td class="serial">{{ loop.index }}</td>
-                            <td><input class="form-control" name="vehicle_no" value="{{ vehicle.vehicle_no }}" required></td>
+                            <td>
+                                <select class="form-select vehicle-select" name="vehicle_no" required disabled>
+                                    <option value="">Select Vehicle</option>
+                                    {% set vehicle_types = ['Excavator', 'Compressor', 'Tipper', 'Diesel Bowser', 'Wheel Loader', 'Backhoe Loader', 'Crawler', 'Tractor Compressor', 'Four Wheeler', 'Crusher', 'AMMONIUM MIX', 'OTHERS'] %}
+                                    {% if vehicle.vehicle_no not in vehicle_types %}
+                                    <option value="{{ vehicle.vehicle_no }}" selected>{{ vehicle.vehicle_no }} (Existing)</option>
+                                    {% endif %}
+                                    {% for vtype in vehicle_types %}
+                                    <option value="{{ vtype }}" {% if vehicle.vehicle_no == vtype %}selected{% endif %}>{{ vtype }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
                             <td><input class="form-control total-hsd" name="hsd" type="number" min="0" step=".001" value="{{ vehicle.hsd }}" required></td>
                             <td><input class="form-control" name="smr" value="{{ vehicle.smr or '' }}"></td>
                             <td><input class="form-control" name="cmr" value="{{ vehicle.cmr or '' }}"></td>
@@ -114,13 +125,36 @@
                             <td><input class="form-control total-trips" name="trips" type="number" min="0" step=".01" value="{{ vehicle.trips }}"></td>
                             <td><input class="form-control total-tonnage" name="tonnage" type="number" min="0" step=".001" value="{{ vehicle.tonnage }}"></td>
                             <td><input class="form-control" name="remarks" value="{{ vehicle.remarks or '' }}"></td>
-                            <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)">Remove</button></td>
+                            <td>
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm"
+                                        title="Remove new row"
+                                        onclick="removeRow(this)">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </td>
                         </tr>
                         {% endfor %}
                     {% else %}
                         <tr class="vehicle-row">
                             <td class="serial">1</td>
-                            <td><input class="form-control" name="vehicle_no" placeholder="Vehicle No" required></td>
+                            <td>
+                                <select class="form-select vehicle-select" name="vehicle_no" required>
+                                    <option value="">Select Vehicle</option>
+                                    <option>Excavator</option>
+                                    <option>Compressor</option>
+                                    <option>Tipper</option>
+                                    <option>Diesel Bowser</option>
+                                    <option>Wheel Loader</option>
+                                    <option>Backhoe Loader</option>
+                                    <option>Crawler</option>
+                                    <option>Tractor Compressor</option>
+                                    <option>Four Wheeler</option>
+                                    <option>Crusher</option>
+                                    <option>AMMONIUM MIX</option>
+                                    <option>OTHERS</option>
+                                </select>
+                            </td>
                             <td><input class="form-control total-hsd" name="hsd" type="number" min="0" step=".001" placeholder="HSD" required></td>
                             <td><input class="form-control" name="smr" placeholder="SMR"></td>
                             <td><input class="form-control" name="cmr" placeholder="CMR"></td>
@@ -189,6 +223,22 @@
     </div>
 </div>
 
+<style>
+.vehicle-select {
+    min-width: 205px;
+    min-height: 44px;
+    font-size: 14px;
+}
+.saved-vehicle-row input[readonly] {
+    background-color: #f3f5f7;
+    cursor: not-allowed;
+}
+.saved-vehicle-row select:disabled {
+    background-color: #f3f5f7;
+    opacity: 1;
+}
+</style>
+
 <script>
 function calculateTotals() {
     let hsd = 0;
@@ -212,14 +262,104 @@ function updateSerialNumbers() {
     });
 }
 
+function editSavedRow(button) {
+    const row = button.closest('.vehicle-row');
+
+    if (row.dataset.editing === 'true') {
+        return;
+    }
+
+    row.dataset.editing = 'true';
+
+    row.querySelectorAll('input:not([type="hidden"])').forEach(input => {
+        input.readOnly = false;
+    });
+
+    const select = row.querySelector('select[name="vehicle_no"]');
+    if (select) {
+        select.disabled = false;
+    }
+
+    const mirror = row.querySelector('.vehicle-value-mirror');
+    if (mirror) {
+        mirror.remove();
+    }
+
+    button.innerHTML = '<i class="bi bi-check-lg"></i>';
+    button.title = 'Ready to save';
+    button.classList.remove('btn-outline-primary');
+    button.classList.add('btn-success');
+}
+
+function deleteSavedVehicle(button) {
+    const row = button.closest('.vehicle-row');
+    const vehicleName = row.querySelector('select[name="vehicle_no"]').value;
+
+    if (!confirm(
+        'Permanently delete ' + vehicleName +
+        ' from this daily report? This action cannot be undone.'
+    )) {
+        return;
+    }
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = button.dataset.deleteUrl;
+
+    const csrf = document.querySelector('input[name="csrf_token"]');
+    const site = document.querySelector('input[name="site_id"]');
+
+    const csrfInput = document.createElement('input');
+    csrfInput.type = 'hidden';
+    csrfInput.name = 'csrf_token';
+    csrfInput.value = csrf.value;
+    form.appendChild(csrfInput);
+
+    const siteInput = document.createElement('input');
+    siteInput.type = 'hidden';
+    siteInput.name = 'site_id';
+    siteInput.value = site.value;
+    form.appendChild(siteInput);
+
+    document.body.appendChild(form);
+    form.submit();
+}
+
 function addRow() {
     const first = document.querySelector('.vehicle-row');
     const clone = first.cloneNode(true);
 
-    clone.querySelectorAll('input').forEach(input => {
+    clone.classList.remove('saved-vehicle-row');
+    delete clone.dataset.vehicleId;
+    delete clone.dataset.editing;
+
+    clone.querySelectorAll('.vehicle-value-mirror').forEach(input => input.remove());
+
+    clone.querySelectorAll('input, select').forEach(input => {
         input.value = '';
+        input.readOnly = false;
+        input.disabled = false;
         input.required = false;
     });
+
+    const vehicleSelect = clone.querySelector('select[name="vehicle_no"]');
+    if (vehicleSelect) {
+        vehicleSelect.required = true;
+    }
+
+    const hsdInput = clone.querySelector('input[name="hsd"]');
+    if (hsdInput) {
+        hsdInput.required = true;
+    }
+
+    const actionCell = clone.lastElementChild;
+    actionCell.innerHTML = `
+        <button type="button"
+                class="btn btn-outline-danger btn-sm"
+                title="Remove new row"
+                onclick="removeRow(this)">
+            <i class="bi bi-trash3"></i>
+        </button>`;
 
     document.getElementById('rows').appendChild(clone);
     updateSerialNumbers();

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+
+            <div class="card border-0 shadow-sm"
+                 style="border-radius:16px;">
+
+                <div class="card-body p-4 p-md-5 text-center">
+
+                    <div class="mb-3"
+                         style="width:64px;height:64px;
+                                margin:auto;border-radius:16px;
+                                background:#E2F3F1;
+                                display:flex;align-items:center;
+                                justify-content:center;">
+                        <i class="bi bi-geo-alt-fill"
+                           style="font-size:28px;color:#087F8C;"></i>
+                    </div>
+
+                    <h3 class="fw-bold mb-2" style="color:#243447;">
+                        Select Project Site
+                    </h3>
+
+                    <p class="text-secondary mb-4">
+                        Choose a project site to view its
+                        {{ page_title }} details.
+                    </p>
+
+                    <form method="GET" action="{{ target_url }}">
+                        <label class="form-label fw-semibold text-start d-block">
+                            Project Site
+                        </label>
+
+                        <select name="site_id"
+                                class="form-select form-select-lg mb-4"
+                                required>
+                            <option value="">Choose a site</option>
+                            {% for site in sites %}
+                            <option value="{{ site.id }}">
+                                {{ site.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+
+                        <button type="submit"
+                                class="btn btn-lg w-100 text-white"
+                                style="background:#087F8C;">
+                            Continue
+                            <i class="bi bi-arrow-right ms-2"></i>
+                        </button>
+                    </form>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endblock %}
