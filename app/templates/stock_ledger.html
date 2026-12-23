@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="fw-bold">HSD Stock Ledger</h2>
+        <p class="text-secondary mb-0">{{ site.name }} · Stock Transactions</p>
+    </div>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="get" action="{{ url_for('auth.stock_ledger') }}"
+          class="row g-3 align-items-end">
+
+        {% if current_user.role == 'admin' %}
+        <input type="hidden" name="site_id" value="{{ site.id }}">
+        {% endif %}
+
+        <div class="col-md-4">
+            <label class="form-label">From Date</label>
+            <input type="date" name="from_date" class="form-control"
+                   value="{{ from_date }}" required>
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">To Date</label>
+            <input type="date" name="to_date" class="form-control"
+                   value="{{ to_date }}" required>
+        </div>
+
+        <div class="col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+                View Ledger
+            </button>
+            {% if records %}
+            <a href="{{ url_for('auth.stock_ledger_print',
+                site_id=site.id if current_user.role == 'admin' else None,
+                from_date=from_date, to_date=to_date) }}"
+               class="btn btn-outline-secondary" target="_blank">
+                Print
+            </a>
+            <a href="{{ url_for('auth.export_stock_ledger',
+                site_id=site.id if current_user.role == 'admin' else None,
+                from_date=from_date, to_date=to_date) }}"
+               class="btn btn-success">
+                Download Excel
+            </a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card p-3">
+            <div class="text-secondary">Opening HSD</div>
+            <h4 class="fw-bold mb-0">{{ opening_balance }} L</h4>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card p-3">
+            <div class="text-secondary">Total Received</div>
+            <h4 class="fw-bold text-success mb-0">{{ total_received }} L</h4>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card p-3">
+            <div class="text-secondary">Total Used</div>
+            <h4 class="fw-bold text-danger mb-0">{{ total_used }} L</h4>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card p-3">
+            <div class="text-secondary">Closing Balance</div>
+            <h4 class="fw-bold mb-0">{{ closing_balance }} L</h4>
+        </div>
+    </div>
+</div>
+
+<div class="card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Date-wise Stock Transactions</h5>
+        <span class="text-secondary">{{ records|length }} Records</span>
+    </div>
+
+    {% if records %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>S.No</th>
+                    <th>Date</th>
+                    <th class="text-end">Opening (L)</th>
+                    <th class="text-end">Received (L)</th>
+                    <th class="text-end">Used (L)</th>
+                    <th class="text-end">Closing (L)</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for row in records %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ row.entry_date.strftime('%d-%m-%Y') }}</td>
+                    <td class="text-end">{{ row.opening_hsd }}</td>
+                    <td class="text-end">{{ row.received_hsd }}</td>
+                    <td class="text-end">{{ row.used_hsd }}</td>
+                    <td class="text-end fw-bold">{{ row.balance_hsd }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+
+            <tfoot class="table-light fw-bold">
+                <tr>
+                    <td colspan="3" class="text-end">Period Total</td>
+                    <td class="text-end">{{ total_received }}</td>
+                    <td class="text-end">{{ total_used }}</td>
+                    <td class="text-end">{{ closing_balance }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center text-secondary py-5">
+        <h5>No records found</h5>
+        <p class="mb-0">Selected date range lo HSD stock entries levu.</p>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

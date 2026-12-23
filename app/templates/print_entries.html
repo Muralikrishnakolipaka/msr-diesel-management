@@ -1,0 +1,257 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ site.name }} - Daily HSD Report</title>
+
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 15mm 12mm 18mm 12mm;
+
+            @bottom-right {
+                content: "Page " counter(page) " of " counter(pages);
+                font-size: 9px;
+                color: #555;
+            }
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            color: #222;
+            font-size: 11px;
+            margin: 0;
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #222;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 23px;
+        }
+
+        .header h2 {
+            margin: 5px 0;
+            font-size: 17px;
+        }
+
+        .header p {
+            margin: 4px 0;
+            font-size: 12px;
+        }
+
+        .summary {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 18px;
+        }
+
+        .summary td {
+            border: 1px solid #777;
+            padding: 10px;
+            text-align: center;
+            width: 20%;
+        }
+
+        .summary strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .details {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .details th,
+        .details td {
+            border: 1px solid #777;
+            padding: 7px 5px;
+            text-align: center;
+        }
+
+        .details th {
+            background: #e9ecef;
+            font-weight: bold;
+        }
+
+        .details thead {
+            display: table-header-group;
+        }
+
+        .details tr {
+            page-break-inside: avoid;
+        }
+
+        .details tfoot {
+            background: #fff3cd;
+            font-weight: bold;
+        }
+
+        .remarks {
+            text-align: left !important;
+        }
+
+        .footer {
+            margin-top: 35px;
+            display: flex;
+            justify-content: space-between;
+            page-break-inside: avoid;
+        }
+
+        .signature {
+            width: 200px;
+            text-align: center;
+            border-top: 1px solid #333;
+            padding-top: 7px;
+        }
+
+        .print-button {
+            margin-bottom: 15px;
+            padding: 9px 18px;
+            background: #0d6efd;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        @media print {
+            .print-button {
+                display: none !important;
+            }
+
+            body {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<button class="print-button" onclick="window.print()">
+    Print / Save as PDF
+</button>
+
+<div class="header">
+    <h1>M.S.R PROJECT AND MINERALS</h1>
+    <h2>DAILY HSD CONSUMPTION REPORT</h2>
+
+    <p>
+        <strong>Site:</strong> {{ site.name }}
+    </p>
+
+    <p>
+        <strong>Report Date:</strong>
+        {{ selected_date.strftime('%d-%m-%Y') }}
+    </p>
+
+    <p>
+        <strong>Report Generated:</strong>
+        {{ generated_at }}
+    </p>
+</div>
+
+<table class="summary">
+    <tr>
+        <td>
+            <strong>Opening HSD (L)</strong>
+            {{ "%.3f"|format(stock.opening_hsd) }}
+        </td>
+
+        <td>
+            <strong>Received HSD (L)</strong>
+            {{ "%.3f"|format(stock.received_hsd) }}
+        </td>
+
+        <td>
+            <strong>Used HSD (L)</strong>
+            {{ "%.3f"|format(stock.used_hsd) }}
+        </td>
+
+        <td>
+            <strong>Balance HSD (L)</strong>
+            {{ "%.3f"|format(stock.balance_hsd) }}
+        </td>
+
+        <td>
+            <strong>Total Vehicles</strong>
+            {{ vehicles|length }}
+        </td>
+    </tr>
+</table>
+
+<h3>Vehicle Details</h3>
+
+<table class="details">
+
+    <thead>
+        <tr>
+            <th>S.No</th>
+            <th>Vehicle No</th>
+            <th>HSD (L)</th>
+            <th>SMR</th>
+            <th>CMR</th>
+            <th>HRS/KM</th>
+            <th>Trips</th>
+            <th>Tonnage</th>
+            <th>Remarks</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for vehicle in vehicles %}
+        <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ vehicle.vehicle_no }}</td>
+            <td>{{ "%.3f"|format(vehicle.hsd) }}</td>
+            <td>{{ vehicle.smr or "-" }}</td>
+            <td>{{ vehicle.cmr or "-" }}</td>
+            <td>{{ vehicle.hrs_klm or "-" }}</td>
+            <td>{{ "%.2f"|format(vehicle.trips) }}</td>
+            <td>{{ "%.3f"|format(vehicle.tonnage) }}</td>
+            <td class="remarks">{{ vehicle.remarks or "-" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+
+    <tfoot>
+        <tr>
+            <td colspan="2">TOTAL</td>
+            <td>{{ "%.3f"|format(total_hsd) }}</td>
+            <td colspan="3"></td>
+            <td>{{ "%.2f"|format(total_trips) }}</td>
+            <td>{{ "%.3f"|format(total_tonnage) }}</td>
+            <td></td>
+        </tr>
+    </tfoot>
+
+</table>
+
+<div class="footer">
+
+    <div class="signature">
+        Prepared By
+    </div>
+
+    <div class="signature">
+        Checked By
+    </div>
+
+    <div class="signature">
+        Authorized Signature
+    </div>
+
+</div>
+
+</body>
+</html>
+

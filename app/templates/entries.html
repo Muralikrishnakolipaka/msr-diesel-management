@@ -1,0 +1,247 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h2 class="fw-bold">Daily Operations</h2>
+<p class="text-secondary">{{ site.name }} · Daily Working Report</p>
+
+<!-- Select date and load existing report -->
+<div class="card p-3 mb-3">
+    <form method="get" action="{{ url_for('auth.entries') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="site_id" value="{{ site.id }}">
+
+        <div class="col-md-4">
+            <label class="form-label">Select Report Date</label>
+            <input class="form-control" type="date" name="date"
+                   value="{{ selected_date }}" required>
+        </div>
+
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-outline-primary">
+                Load Report
+            </button>
+        </div>
+    </form>
+
+    {% if stock %}
+    <p class="text-success mt-2 mb-0">
+        Existing report found. You can edit and update it.
+    </p>
+    {% else %}
+    <p class="text-secondary mt-2 mb-0">
+        No report found for this date. You can create a new report.
+    </p>
+    {% endif %}
+</div>
+
+<!-- Print and Excel Download Buttons -->
+{% if stock %}
+<div class="mb-3 d-flex gap-2 flex-wrap">
+
+    <a href="{{ url_for('auth.print_entries', site_id=site.id, date=selected_date) }}"
+       target="_blank"
+       class="btn btn-success">
+        Print Daily Report
+    </a>
+
+    <a href="{{ url_for('auth.export_entries', site_id=site.id, date=selected_date) }}"
+       class="btn btn-primary">
+        Download Excel
+    </a>
+
+</div>
+{% endif %}
+
+<div class="card p-4 mb-4">
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="site_id" value="{{ site.id }}">
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Date</label>
+                <input class="form-control" type="date"
+                       name="entry_date" value="{{ selected_date }}" required>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Opening HSD (L)</label>
+                <input class="form-control" type="number"
+                       step="0.001" min="0" name="opening_hsd"
+                       value="{{ stock.opening_hsd if stock else suggested_opening  }}" required>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Received HSD (L)</label>
+                <input class="form-control" type="number"
+                       step="0.001" min="0" name="received_hsd"
+                       value="{{ stock.received_hsd if stock else '' }}" required>
+            </div>
+        </div>
+
+        <hr>
+
+        <h5 class="fw-bold mb-3">Vehicle Details</h5>
+
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>S.No</th>
+                        <th>Vehicle No</th>
+                        <th>HSD</th>
+                        <th>SMR</th>
+                        <th>CMR</th>
+                        <th>HRS/KM</th>
+                        <th>Trips</th>
+                        <th>Tonnage</th>
+                        <th>Remarks</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody id="rows">
+                    {% if saved_vehicles %}
+                        {% for vehicle in saved_vehicles %}
+                        <tr class="vehicle-row">
+                            <td class="serial">{{ loop.index }}</td>
+                            <td><input class="form-control" name="vehicle_no" value="{{ vehicle.vehicle_no }}" required></td>
+                            <td><input class="form-control total-hsd" name="hsd" type="number" min="0" step=".001" value="{{ vehicle.hsd }}" required></td>
+                            <td><input class="form-control" name="smr" value="{{ vehicle.smr or '' }}"></td>
+                            <td><input class="form-control" name="cmr" value="{{ vehicle.cmr or '' }}"></td>
+                            <td><input class="form-control" name="hrs_klm" value="{{ vehicle.hrs_klm or '' }}"></td>
+                            <td><input class="form-control total-trips" name="trips" type="number" min="0" step=".01" value="{{ vehicle.trips }}"></td>
+                            <td><input class="form-control total-tonnage" name="tonnage" type="number" min="0" step=".001" value="{{ vehicle.tonnage }}"></td>
+                            <td><input class="form-control" name="remarks" value="{{ vehicle.remarks or '' }}"></td>
+                            <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)">Remove</button></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr class="vehicle-row">
+                            <td class="serial">1</td>
+                            <td><input class="form-control" name="vehicle_no" placeholder="Vehicle No" required></td>
+                            <td><input class="form-control total-hsd" name="hsd" type="number" min="0" step=".001" placeholder="HSD" required></td>
+                            <td><input class="form-control" name="smr" placeholder="SMR"></td>
+                            <td><input class="form-control" name="cmr" placeholder="CMR"></td>
+                            <td><input class="form-control" name="hrs_klm" placeholder="HRS/KM"></td>
+                            <td><input class="form-control total-trips" name="trips" type="number" min="0" step=".01" placeholder="Trips"></td>
+                            <td><input class="form-control total-tonnage" name="tonnage" type="number" min="0" step=".001" placeholder="Tonnage"></td>
+                            <td><input class="form-control" name="remarks" placeholder="Remarks"></td>
+                            <td><button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRow(this)">Remove</button></td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+
+                <tfoot class="table-warning fw-bold">
+                    <tr>
+                        <td colspan="2" class="text-end">TOTAL</td>
+                        <td id="hsdTotal">0.000</td>
+                        <td colspan="3"></td>
+                        <td id="tripsTotal">0.00</td>
+                        <td id="tonnageTotal">0.000</td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <button type="button" class="btn btn-outline-secondary btn-sm"
+                onclick="addRow()">+ Add Vehicle</button>
+
+        <button type="submit" class="btn btn-primary ms-2">
+            {% if stock %}Update Daily Report{% else %}Submit Daily Report{% endif %}
+        </button>
+    </form>
+</div>
+
+<div class="card p-3">
+    <h5>Recent HSD Records</h5>
+
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Opening</th>
+                    <th>Received</th>
+                    <th>Used</th>
+                    <th>Balance</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for r in recent %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('auth.entries', site_id=site.id, date=r.entry_date.isoformat()) }}">
+                            {{ r.entry_date }}
+                        </a>
+                    </td>
+                    <td>{{ r.opening_hsd }}</td>
+                    <td>{{ r.received_hsd }}</td>
+                    <td>{{ r.used_hsd }}</td>
+                    <td>{{ r.balance_hsd }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function calculateTotals() {
+    let hsd = 0;
+    let trips = 0;
+    let tonnage = 0;
+
+    document.querySelectorAll('.vehicle-row').forEach(row => {
+        hsd += parseFloat(row.querySelector('.total-hsd').value) || 0;
+        trips += parseFloat(row.querySelector('.total-trips').value) || 0;
+        tonnage += parseFloat(row.querySelector('.total-tonnage').value) || 0;
+    });
+
+    document.getElementById('hsdTotal').textContent = hsd.toFixed(3);
+    document.getElementById('tripsTotal').textContent = trips.toFixed(2);
+    document.getElementById('tonnageTotal').textContent = tonnage.toFixed(3);
+}
+
+function updateSerialNumbers() {
+    document.querySelectorAll('.vehicle-row').forEach((row, index) => {
+        row.querySelector('.serial').textContent = index + 1;
+    });
+}
+
+function addRow() {
+    const first = document.querySelector('.vehicle-row');
+    const clone = first.cloneNode(true);
+
+    clone.querySelectorAll('input').forEach(input => {
+        input.value = '';
+        input.required = false;
+    });
+
+    document.getElementById('rows').appendChild(clone);
+    updateSerialNumbers();
+    calculateTotals();
+}
+
+function removeRow(button) {
+    const rows = document.querySelectorAll('.vehicle-row');
+
+    if (rows.length <= 1) {
+        alert('At least one vehicle row is required.');
+        return;
+    }
+
+    button.closest('.vehicle-row').remove();
+    updateSerialNumbers();
+    calculateTotals();
+}
+
+document.getElementById('rows').addEventListener('input', calculateTotals);
+calculateTotals();
+</script>
+
+{% endblock %}
+

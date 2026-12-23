@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+.login-page{min-height:calc(100vh - 48px);display:grid;place-items:center;padding:24px 12px}.login-card{width:100%;max-width:420px;background:white;border:1px solid #e5eaf0;border-radius:20px;padding:36px;box-shadow:0 20px 60px rgba(15,35,60,.08)}.login-logo{display:block;width:92px;height:92px;object-fit:contain;margin:0 auto 14px}.login-title{color:#10233f;font-size:22px;letter-spacing:-.5px;font-weight:800;text-align:center;margin:0}.login-subtitle{text-align:center;color:#758397;font-size:13px;margin:7px 0 30px}.login-welcome{font-size:19px;font-weight:750;color:#14243b;margin-bottom:22px}.login-card .form-label{font-size:13px;color:#34445c;font-weight:650}.login-card .form-control{min-height:48px;border-radius:10px;margin-bottom:18px;font-size:14px}.login-card .form-control:focus{border-color:#087f8c;box-shadow:0 0 0 3px #087f8c20}.login-button{width:100%;min-height:48px;background:#087f8c;border:0;color:white;border-radius:10px;font-weight:700;margin-top:4px}.login-button:hover{background:#066874}.login-footer{text-align:center;color:#94a3b8;font-size:11px;margin-top:28px}@media(max-width:480px){.login-card{padding:28px 22px}}
+</style>
+<div class="login-page"><section class="login-card" aria-label="Sign in">
+<img class="login-logo" src="{{ url_for('static', filename='images/msr-logo.png') }}" alt="M.S.R Project and Minerals logo">
+<h1 class="login-title">M.S.R Project and Minerals</h1><p class="login-subtitle">Diesel Management System</p>
+<h2 class="login-welcome">Welcome back</h2>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label class="form-label" for="username">Username</label><input id="username" class="form-control" type="text" name="username" placeholder="Enter your username" required autocomplete="username">
+<label class="form-label" for="password">Password</label><input id="password" class="form-control" type="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+<button class="login-button" type="submit">Sign in <i class="bi bi-arrow-right ms-1"></i></button></form>
+<div class="login-footer">© 2026 M.S.R Project and Minerals</div></section></div>
+{% endblock %}
