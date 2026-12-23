@@ -56,3 +56,37 @@ class VehicleEntry(db.Model):
     remarks = db.Column(db.String(500))
     created_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class PlantMachinery(db.Model):
+    __tablename__ = "plant_machinery"
+
+    asset_id = db.Column(db.BigInteger, primary_key=True)
+    source_sno = db.Column(db.Integer, unique=True)
+    site_id = db.Column(db.Integer, db.ForeignKey("sites.id", ondelete="SET NULL"))
+    site_name = db.Column(db.Text)
+    machine_type = db.Column(db.Text)
+    make_manufacturer = db.Column(db.Text)
+    model_description = db.Column(db.Text)
+    serial_registration_no = db.Column(db.Text)
+    yom = db.Column(db.Text)
+    chassis_no = db.Column(db.Text)
+    engine_no = db.Column(db.Text)
+    rc_invoice_date = db.Column(db.Text)
+    fitness = db.Column(db.Text)
+    insurance = db.Column(db.Text)
+    tax = db.Column(db.Text)
+    permit = db.Column(db.Text)
+    pollution = db.Column(db.Text)
+    operational_status = db.Column(db.Text)
+    idle_breakdown_reason = db.Column(db.Text)
+    registered_owner = db.Column(db.Text)
+    remarks = db.Column(db.Text)
+    extra_columns = db.Column(db.JSON, nullable=False, default=list)
+    raw_data = db.Column(db.JSON, nullable=False)
+    validation_status = db.Column(db.String(30), nullable=False, default="pending")
+    validation_notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+    site = db.relationship("Site")

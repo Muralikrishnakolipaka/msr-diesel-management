@@ -23,3 +23,6 @@ app/templates.backup/
 *.sql
 *.dump
 *.tar.gz
+
+# Imported source data - keep out of Git
+/plant_machinery.tsv

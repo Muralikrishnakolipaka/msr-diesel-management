@@ -36,7 +36,7 @@ from openpyxl.utils import get_column_letter
 from sqlalchemy import func
 
 from .extensions import db
-from .models import User, Site, DailyHSD, VehicleEntry
+from .models import User, Site, DailyHSD, VehicleEntry, PlantMachinery
 
 
 bp = Blueprint("auth", __name__)
@@ -1418,3 +1418,276 @@ def export_stock_ledger():
         )
     )
 
+
+
+# --------------------------------------------------
+# PLANT & MACHINERY ASSET REGISTER
+# --------------------------------------------------
+
+@bp.get("/plant-machinery")
+@login_required
+def plant_machinery():
+    query = PlantMachinery.query
+
+    if current_user.role != "admin":
+        if not current_user.site_id:
+            abort(403)
+        query = query.filter(
+            PlantMachinery.site_id == current_user.site_id
+        )
+
+    search = request.args.get("search", "").strip()
+    machine_type = request.args.get("machine_type", "").strip()
+    status = request.args.get("status", "").strip()
+
+    if search:
+        pattern = f"%{search}%"
+        query = query.filter(
+            db.or_(
+                PlantMachinery.source_sno.cast(db.String).ilike(pattern),
+                PlantMachinery.machine_type.ilike(pattern),
+                PlantMachinery.model_description.ilike(pattern),
+                PlantMachinery.serial_registration_no.ilike(pattern),
+                PlantMachinery.site_name.ilike(pattern),
+                PlantMachinery.make_manufacturer.ilike(pattern),
+            )
+        )
+
+    if machine_type:
+        query = query.filter(
+            PlantMachinery.machine_type == machine_type
+        )
+
+    if status:
+        query = query.filter(
+            PlantMachinery.operational_status == status
+        )
+
+    machine_types = [
+        row[0] for row in
+        db.session.query(PlantMachinery.machine_type)
+        .filter(PlantMachinery.machine_type.isnot(None))
+        .distinct()
+        .order_by(PlantMachinery.machine_type)
+        .all()
+    ]
+
+    statuses = ["Working", "Idle", "Breakdown"]
+
+    page = request.args.get("page", 1, type=int)
+    pagination = query.order_by(
+        PlantMachinery.source_sno
+    ).paginate(
+        page=page,
+        per_page=25,
+        error_out=False
+    )
+
+    return render_template(
+        "plant_machinery.html",
+        assets=pagination.items,
+        pagination=pagination,
+        machine_types=machine_types,
+        statuses=statuses,
+        search=search,
+        selected_type=machine_type,
+        selected_status=status,
+        total_assets=query.count()
+    )
+
+
+# --------------------------------------------------
+# PLANT & MACHINERY OVERVIEW DASHBOARD
+# --------------------------------------------------
+
+def _plant_overview_data(query):
+    assets = query.order_by(PlantMachinery.source_sno).all()
+    today = date.today()
+    warning_date = today + timedelta(days=7)
+
+    status_counts = {
+        "Working": 0,
+        "Idle": 0,
+        "Breakdown": 0,
+        "Not Specified": 0,
+    }
+    site_groups = {}
+    make_groups = {}
+    type_groups = {}
+    insurance_counts = {
+        "Expired": 0,
+        "Expiring Soon": 0,
+        "Valid": 0,
+        "Missing Date": 0,
+    }
+    insurance_alerts = []
+
+    for asset in assets:
+        site_id = asset.site_id
+        site_name = (
+            asset.site.name if asset.site
+            else (asset.site_name or "Unassigned")
+        )
+
+        if site_id not in site_groups:
+            site_groups[site_id] = {
+                "site_id": site_id,
+                "name": site_name,
+                "total": 0,
+                "Working": 0,
+                "Idle": 0,
+                "Breakdown": 0,
+                "Not Specified": 0,
+            }
+
+        site_groups[site_id]["total"] += 1
+
+        raw_status = (asset.operational_status or "").strip().casefold()
+        status = {
+            "working": "Working",
+            "idle": "Idle",
+            "breakdown": "Breakdown",
+        }.get(raw_status, "Not Specified")
+
+        status_counts[status] += 1
+        site_groups[site_id][status] += 1
+
+        make = (asset.make_manufacturer or "").strip()
+        if make:
+            key = make.casefold()
+            if key not in make_groups:
+                make_groups[key] = {"label": make, "count": 0}
+            make_groups[key]["count"] += 1
+
+        machine_type = (asset.machine_type or "").strip()
+        if machine_type:
+            key = machine_type.casefold()
+            if key not in type_groups:
+                type_groups[key] = {"label": machine_type, "count": 0}
+            type_groups[key]["count"] += 1
+
+        insurance_text = (asset.insurance or "").strip()
+        expiry_date = None
+
+        if insurance_text:
+            try:
+                expiry_date = datetime.strptime(
+                    insurance_text, "%d-%b-%y"
+                ).date()
+            except ValueError:
+                expiry_date = None
+
+        if expiry_date is None:
+            insurance_status = "Missing Date"
+        elif expiry_date < today:
+            insurance_status = "Expired"
+        elif expiry_date <= warning_date:
+            insurance_status = "Expiring Soon"
+        else:
+            insurance_status = "Valid"
+
+        insurance_counts[insurance_status] += 1
+
+        if insurance_status in ("Expired", "Expiring Soon", "Missing Date"):
+            insurance_alerts.append({
+                "asset_id": asset.asset_id,
+                "source_sno": asset.source_sno,
+                "site_name": site_name,
+                "machine_type": asset.machine_type or "—",
+                "registration": asset.serial_registration_no or "—",
+                "make": asset.make_manufacturer or "—",
+                "insurance": insurance_text or "Missing",
+                "insurance_status": insurance_status,
+                "expiry_date": expiry_date,
+            })
+
+    site_rows = sorted(
+        site_groups.values(),
+        key=lambda item: item["total"],
+        reverse=True
+    )
+
+    make_rows = sorted(
+        make_groups.values(),
+        key=lambda item: item["count"],
+        reverse=True
+    )[:12]
+
+    type_rows = sorted(
+        type_groups.values(),
+        key=lambda item: item["count"],
+        reverse=True
+    )
+
+    insurance_alerts.sort(
+        key=lambda item: (
+            {"Expired": 0, "Expiring Soon": 1, "Missing Date": 2}[
+                item["insurance_status"]
+            ],
+            item["expiry_date"] or date.max
+        )
+    )
+
+    return {
+        "total_assets": len(assets),
+        "working": status_counts["Working"],
+        "idle": status_counts["Idle"],
+        "breakdown": status_counts["Breakdown"],
+        "unspecified": status_counts["Not Specified"],
+        "sites_covered": len(site_groups),
+        "status_counts": status_counts,
+        "site_rows": site_rows,
+        "make_rows": make_rows,
+        "type_rows": type_rows,
+        "insurance_counts": insurance_counts,
+        "insurance_alerts": insurance_alerts,
+        "today": today,
+        "warning_date": warning_date,
+    }
+
+
+@bp.get("/plant-machinery/overview")
+@login_required
+def plant_machinery_overview():
+    query = PlantMachinery.query
+    selected_site = None
+
+    if current_user.role != "admin":
+        if not current_user.site_id:
+            abort(403)
+        query = query.filter(
+            PlantMachinery.site_id == current_user.site_id
+        )
+
+    data = _plant_overview_data(query)
+
+    return render_template(
+        "plant_machinery_overview.html",
+        data=data,
+        selected_site=selected_site,
+    )
+
+
+@bp.get("/plant-machinery/site/<int:site_id>")
+@login_required
+def plant_machinery_site_overview(site_id):
+    selected_site = db.session.get(Site, site_id)
+
+    if selected_site is None:
+        abort(404)
+
+    if current_user.role != "admin":
+        if not current_user.site_id or current_user.site_id != site_id:
+            abort(403)
+
+    query = PlantMachinery.query.filter(
+        PlantMachinery.site_id == site_id
+    )
+
+    data = _plant_overview_data(query)
+
+    return render_template(
+        "plant_machinery_overview.html",
+        data=data,
+        selected_site=selected_site,
+    )

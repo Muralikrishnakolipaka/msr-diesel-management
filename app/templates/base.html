@@ -447,6 +447,18 @@ body {
 
         {% endif %}
 
+        <div class="nav-heading">PLANT &amp; MACHINERY</div>
+
+        <a href="{{ url_for('auth.plant_machinery_overview') }}"
+           class="nav-machinery {% if request.endpoint in ['auth.plant_machinery_overview', 'auth.plant_machinery_site_overview'] %}active{% endif %}">
+            <i class="bi bi-speedometer2"></i> Machinery Overview
+        </a>
+
+        <a href="{{ url_for('auth.plant_machinery') }}"
+           class="nav-machinery {% if request.endpoint == 'auth.plant_machinery' %}active{% endif %}">
+            <i class="bi bi-cone-striped"></i> Asset Register
+        </a>
+
         <div class="nav-heading">DIESEL OPERATIONS</div>
 
         <a href="{{ url_for('auth.entries', site_id=request.values.get('site_id') or request.args.get('site_id')) }}"
@@ -499,6 +511,16 @@ body {
                 <i class="bi bi-people"></i> User Management
             </a>
             {% endif %}
+
+            <a class="nav-machinery {% if request.endpoint in ['auth.plant_machinery_overview', 'auth.plant_machinery_site_overview'] %}active{% endif %}"
+               href="{{ url_for('auth.plant_machinery_overview') }}">
+                <i class="bi bi-speedometer2"></i> Machinery Overview
+            </a>
+
+            <a class="nav-machinery {% if request.endpoint == 'auth.plant_machinery' %}active{% endif %}"
+               href="{{ url_for('auth.plant_machinery') }}">
+                <i class="bi bi-cone-striped"></i> Asset Register
+            </a>
 
             <a class="nav-entries" href="{{ url_for('auth.entries', site_id=request.values.get('site_id') or request.args.get('site_id')) }}">
                 <i class="bi bi-truck"></i> Daily Operations

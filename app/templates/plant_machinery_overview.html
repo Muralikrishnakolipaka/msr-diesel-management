@@ -1,0 +1,283 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+.pm-overview { color:#243447; }
+.pm-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px; }
+.pm-title { font-size:25px; font-weight:800; margin:0; }
+.pm-subtitle { color:#8290a3; font-size:12px; margin-top:5px; }
+.pm-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.pm-btn { display:inline-flex; align-items:center; gap:7px; padding:10px 14px; border-radius:9px; background:#087f8c; color:#fff; text-decoration:none; font-size:12px; font-weight:700; }
+.pm-btn.secondary { background:#e8f5f4; color:#087f8c; }
+.pm-kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:13px; margin-bottom:18px; }
+.pm-card { background:#fff; border:1px solid #e8edf2; border-radius:14px; padding:17px; min-width:0; }
+.pm-kpi-label { color:#8290a3; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; }
+.pm-kpi-value { font-size:27px; font-weight:800; color:#243447; margin-top:7px; }
+.pm-kpi-note { font-size:11px; color:#8b98a8; margin-top:3px; }
+.pm-kpi-icon { float:right; width:34px; height:34px; display:grid; place-items:center; border-radius:10px; background:#e8f5f4; color:#087f8c; font-size:16px; }
+.pm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:16px; }
+.pm-panel { background:#fff; border:1px solid #e8edf2; border-radius:14px; padding:18px; min-width:0; }
+.pm-panel h3 { font-size:14px; font-weight:800; margin:0 0 4px; }
+.pm-panel-sub { font-size:11px; color:#8a97a7; margin-bottom:15px; }
+.pm-chart { position:relative; height:270px; }
+.pm-chart.tall { height:340px; }
+.pm-section-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:22px 0 12px; }
+.pm-section-head h2 { font-size:17px; font-weight:800; margin:0; }
+.pm-table-wrap { overflow-x:auto; background:#fff; border:1px solid #e8edf2; border-radius:13px; }
+.pm-table { width:100%; border-collapse:collapse; min-width:720px; }
+.pm-table th { background:#f5f8fa; color:#607187; text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.4px; padding:12px; white-space:nowrap; }
+.pm-table td { padding:12px; border-top:1px solid #edf1f5; font-size:12px; color:#34465a; vertical-align:middle; }
+.pm-table tbody tr:hover { background:#f8fbfc; }
+.pm-link { color:#087f8c; font-weight:700; text-decoration:none; }
+.pm-link:hover { text-decoration:underline; }
+.pm-pill { display:inline-block; border-radius:20px; padding:5px 9px; font-size:10px; font-weight:700; white-space:nowrap; }
+.pm-expired { background:#fdecec; color:#bd3434; }
+.pm-soon { background:#fff2dc; color:#a66a00; }
+.pm-missing { background:#eef1f4; color:#748094; }
+.pm-valid { background:#e8f7ef; color:#16834a; }
+.pm-insurance-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+.pm-insurance-box { border:1px solid #e8edf2; border-radius:11px; padding:13px; background:#fff; }
+.pm-insurance-box span { display:block; color:#8290a3; font-size:10px; font-weight:700; text-transform:uppercase; }
+.pm-insurance-box strong { display:block; font-size:22px; margin-top:5px; }
+.pm-empty { text-align:center; padding:25px; color:#8290a3; font-size:12px; }
+@media(max-width:1000px) { .pm-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:650px) {
+ .pm-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .pm-grid { grid-template-columns:1fr; }
+ .pm-insurance-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .pm-title { font-size:21px; }
+ .pm-card { padding:13px; }
+ .pm-kpi-value { font-size:23px; }
+}
+</style>
+
+<div class="pm-overview">
+    <div class="pm-head">
+        <div>
+            <h1 class="pm-title">
+                {% if selected_site %}
+                    {{ selected_site.name }} – Plant &amp; Machinery
+                {% else %}
+                    Plant &amp; Machinery Overview
+                {% endif %}
+            </h1>
+            <div class="pm-subtitle">
+                Fleet analytics · Operational status · Insurance monitoring
+                · As of {{ data.today.strftime('%d %b %Y') }}
+            </div>
+        </div>
+        <div class="pm-actions">
+            {% if selected_site %}
+            <a class="pm-btn secondary" href="{{ url_for('auth.plant_machinery_overview') }}">
+                <i class="bi bi-arrow-left"></i> All Sites
+            </a>
+            {% endif %}
+            <a class="pm-btn" href="{{ url_for('auth.plant_machinery') }}">
+                <i class="bi bi-list-ul"></i> Asset Register
+            </a>
+        </div>
+    </div>
+
+    <div class="pm-kpis">
+        <div class="pm-card">
+            <span class="pm-kpi-icon"><i class="bi bi-truck"></i></span>
+            <div class="pm-kpi-label">Total Assets</div>
+            <div class="pm-kpi-value">{{ data.total_assets }}</div>
+            <div class="pm-kpi-note">Registered equipment</div>
+        </div>
+        <div class="pm-card">
+            <span class="pm-kpi-icon"><i class="bi bi-check-circle"></i></span>
+            <div class="pm-kpi-label">Working</div>
+            <div class="pm-kpi-value">{{ data.working }}</div>
+            <div class="pm-kpi-note">Operational assets</div>
+        </div>
+        <div class="pm-card">
+            <span class="pm-kpi-icon"><i class="bi bi-pause-circle"></i></span>
+            <div class="pm-kpi-label">Idle</div>
+            <div class="pm-kpi-value">{{ data.idle }}</div>
+            <div class="pm-kpi-note">Currently idle</div>
+        </div>
+        <div class="pm-card">
+            <span class="pm-kpi-icon"><i class="bi bi-exclamation-triangle"></i></span>
+            <div class="pm-kpi-label">Breakdown</div>
+            <div class="pm-kpi-value">{{ data.breakdown }}</div>
+            <div class="pm-kpi-note">Reported breakdown</div>
+        </div>
+        <div class="pm-card">
+            <span class="pm-kpi-icon"><i class="bi bi-geo-alt"></i></span>
+            <div class="pm-kpi-label">Sites Covered</div>
+            <div class="pm-kpi-value">{{ data.sites_covered }}</div>
+            <div class="pm-kpi-note">Sites with assets</div>
+        </div>
+    </div>
+
+    <div class="pm-grid">
+        <section class="pm-panel">
+            <h3>Site-wise Fleet Distribution</h3>
+            <div class="pm-panel-sub">Number of registered assets at each site</div>
+            <div class="pm-chart tall"><canvas id="siteChart"></canvas></div>
+        </section>
+        <section class="pm-panel">
+            <h3>Operational Status</h3>
+            <div class="pm-panel-sub">Working, idle, breakdown and unspecified status</div>
+            <div class="pm-chart"><canvas id="statusChart"></canvas></div>
+        </section>
+        <section class="pm-panel">
+            <h3>Manufacturer-wise Distribution</h3>
+            <div class="pm-panel-sub">Top 12 manufacturers by asset count</div>
+            <div class="pm-chart tall"><canvas id="makeChart"></canvas></div>
+        </section>
+        <section class="pm-panel">
+            <h3>Machine Type Distribution</h3>
+            <div class="pm-panel-sub">Equipment category-wise asset count</div>
+            <div class="pm-chart tall"><canvas id="typeChart"></canvas></div>
+        </section>
+    </div>
+
+    {% if not selected_site %}
+    <div class="pm-section-head">
+        <h2>Site-wise Operational Summary</h2>
+        <span class="pm-subtitle">Select a site to view its detailed overview</span>
+    </div>
+    <div class="pm-table-wrap">
+        <table class="pm-table">
+            <thead>
+                <tr>
+                    <th>Site</th><th>Total Assets</th><th>Working</th>
+                    <th>Idle</th><th>Breakdown</th><th>Not Specified</th><th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for site in data.site_rows %}
+                <tr>
+                    <td><strong>{{ site.name }}</strong></td>
+                    <td>{{ site.total }}</td>
+                    <td>{{ site.Working }}</td>
+                    <td>{{ site.Idle }}</td>
+                    <td>{{ site.Breakdown }}</td>
+                    <td>{{ site['Not Specified'] }}</td>
+                    <td>
+                        {% if site.site_id %}
+                        <a class="pm-link" href="{{ url_for('auth.plant_machinery_site_overview', site_id=site.site_id) }}">
+                            View Site <i class="bi bi-arrow-right"></i>
+                        </a>
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="pm-section-head">
+        <h2>Insurance Monitoring</h2>
+        <span class="pm-subtitle">Expiry warning window: next 7 days (through {{ data.warning_date.strftime('%d %b %Y') }})</span>
+    </div>
+
+    <div class="pm-insurance-kpis">
+        <div class="pm-insurance-box">
+            <span>Expired</span>
+            <strong style="color:#bd3434">{{ data.insurance_counts['Expired'] }}</strong>
+        </div>
+        <div class="pm-insurance-box">
+            <span>Expiring Soon</span>
+            <strong style="color:#a66a00">{{ data.insurance_counts['Expiring Soon'] }}</strong>
+        </div>
+        <div class="pm-insurance-box">
+            <span>Valid</span>
+            <strong style="color:#16834a">{{ data.insurance_counts['Valid'] }}</strong>
+        </div>
+        <div class="pm-insurance-box">
+            <span>Missing / Unreadable Date</span>
+            <strong>{{ data.insurance_counts['Missing Date'] }}</strong>
+        </div>
+    </div>
+
+    <div class="pm-table-wrap">
+        <table class="pm-table">
+            <thead>
+                <tr>
+                    <th>S.No</th><th>Site</th><th>Machine</th>
+                    <th>Make</th><th>Registration / Serial No.</th>
+                    <th>Insurance Date</th><th>Insurance Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in data.insurance_alerts %}
+                <tr>
+                    <td>{{ item.source_sno or item.asset_id }}</td>
+                    <td>{{ item.site_name }}</td>
+                    <td>{{ item.machine_type }}</td>
+                    <td>{{ item.make }}</td>
+                    <td>{{ item.registration }}</td>
+                    <td>{{ item.expiry_date.strftime('%d %b %Y') if item.expiry_date else item.insurance }}</td>
+                    <td>
+                        {% if item.insurance_status == 'Expired' %}
+                        <span class="pm-pill pm-expired">Expired</span>
+                        {% elif item.insurance_status == 'Expiring Soon' %}
+                        <span class="pm-pill pm-soon">Expiring Soon</span>
+                        {% else %}
+                        <span class="pm-pill pm-missing">Missing / Unreadable</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="pm-empty">No insurance alerts for this selection.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const siteLabels = {{ data.site_rows | map(attribute='name') | list | tojson }};
+const siteValues = {{ data.site_rows | map(attribute='total') | list | tojson }};
+const statusLabels = {{ ['Working', 'Idle', 'Breakdown', 'Not Specified'] | tojson }};
+const statusValues = {{ [
+    data.status_counts['Working'],
+    data.status_counts['Idle'],
+    data.status_counts['Breakdown'],
+    data.status_counts['Not Specified']
+] | tojson }};
+const makeLabels = {{ data.make_rows | map(attribute='label') | list | tojson }};
+const makeValues = {{ data.make_rows | map(attribute='count') | list | tojson }};
+const typeLabels = {{ data.type_rows | map(attribute='label') | list | tojson }};
+const typeValues = {{ data.type_rows | map(attribute='count') | list | tojson }};
+
+const chartFont = { family: 'Inter, Segoe UI, sans-serif' };
+
+new Chart(document.getElementById('siteChart'), {
+    type: 'bar',
+    data: { labels: siteLabels, datasets: [{ label: 'Assets', data: siteValues, backgroundColor: '#087f8c', borderRadius: 5 }] },
+    options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+});
+
+new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: {
+        labels: statusLabels,
+        datasets: [{ data: statusValues, backgroundColor: ['#16834a','#e5a12b','#bd3434','#9aa5b1'], borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: chartFont, padding: 15 } } } }
+});
+
+new Chart(document.getElementById('makeChart'), {
+    type: 'bar',
+    data: { labels: makeLabels, datasets: [{ label: 'Assets', data: makeValues, backgroundColor: '#3999a2', borderRadius: 5 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+new Chart(document.getElementById('typeChart'), {
+    type: 'bar',
+    data: { labels: typeLabels, datasets: [{ label: 'Assets', data: typeValues, backgroundColor: '#6685ad', borderRadius: 5 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+</script>
+
+{% endblock %}

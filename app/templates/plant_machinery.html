@@ -1,0 +1,182 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+.asset-page { color:#243447; }
+.asset-heading {
+    display:flex; justify-content:space-between; align-items:center;
+    flex-wrap:wrap; gap:12px; margin-bottom:20px;
+}
+.asset-title { font-size:25px; font-weight:800; margin:0; color:#243447; }
+.asset-subtitle { color:#8290a3; font-size:12px; margin-top:5px; }
+.asset-count {
+    background:#e8f6f5; color:#087f8c; padding:9px 15px;
+    border-radius:10px; font-size:13px; font-weight:700;
+}
+.asset-filters {
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+    background:#fff; border:1px solid #e8edf2; border-radius:14px;
+    padding:16px; margin-bottom:18px;
+}
+.asset-filters input, .asset-filters select {
+    min-height:40px; border:1px solid #dce4eb; border-radius:8px;
+    padding:8px 11px; color:#243447; background:#fff; font-size:13px;
+}
+.asset-search { flex:1; min-width:190px; }
+.asset-btn {
+    border:0; border-radius:8px; padding:10px 16px;
+    background:#087f8c; color:white; font-size:13px;
+    font-weight:700; text-decoration:none; cursor:pointer;
+}
+.asset-reset {
+    color:#64748b; text-decoration:none; font-size:13px; padding:8px;
+}
+.asset-table-wrap {
+    overflow-x:auto; background:#fff; border:1px solid #e8edf2;
+    border-radius:14px;
+}
+.asset-table { width:100%; border-collapse:collapse; min-width:1050px; }
+.asset-table th {
+    background:#f5f8fa; color:#607187; text-align:left;
+    font-size:11px; text-transform:uppercase; letter-spacing:.4px;
+    padding:13px 12px; white-space:nowrap;
+}
+.asset-table td {
+    padding:13px 12px; border-top:1px solid #edf1f5;
+    font-size:12px; color:#34465a; vertical-align:middle;
+}
+.asset-table tbody tr:hover { background:#f8fbfc; }
+.asset-sno { color:#087f8c; font-weight:800; }
+.asset-main { font-weight:700; color:#243447; }
+.asset-muted { color:#8492a4; font-size:11px; margin-top:3px; }
+.asset-status {
+    display:inline-block; padding:5px 9px; border-radius:20px;
+    font-size:10px; font-weight:700; white-space:nowrap;
+}
+.status-working { background:#e8f7ef; color:#16834a; }
+.status-idle { background:#fff5df; color:#a66a00; }
+.status-breakdown { background:#fdecec; color:#bd3434; }
+.status-blank { background:#eef1f4; color:#748094; }
+.asset-pagination {
+    display:flex; justify-content:space-between; align-items:center;
+    flex-wrap:wrap; gap:12px; padding:15px 2px;
+    color:#718198; font-size:12px;
+}
+.asset-pages { display:flex; gap:6px; }
+.asset-pages a, .asset-pages span {
+    padding:7px 11px; border:1px solid #e0e7ed;
+    border-radius:7px; text-decoration:none; color:#405269;
+}
+.asset-pages .current { background:#087f8c; color:white; border-color:#087f8c; }
+.asset-empty { text-align:center; padding:45px 15px; color:#8492a4; }
+@media(max-width:600px) {
+    .asset-title { font-size:21px; }
+    .asset-filters > * { width:100%; }
+}
+</style>
+
+<div class="asset-page">
+    <div class="asset-heading">
+        <div>
+            <h1 class="asset-title">Plant &amp; Machinery</h1>
+            <div class="asset-subtitle">Asset Register · Equipment and fleet overview</div>
+        </div>
+        <div class="asset-count">{{ total_assets }} Assets</div>
+    </div>
+
+    <form method="get" action="{{ url_for('auth.plant_machinery') }}" class="asset-filters">
+        <input class="asset-search" type="search" name="search"
+               value="{{ search }}" placeholder="Search S.No, machine, model, registration...">
+
+        <select name="machine_type">
+            <option value="">All Machine Types</option>
+            {% for item in machine_types %}
+            <option value="{{ item }}" {% if selected_type == item %}selected{% endif %}>
+                {{ item }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <select name="status">
+            <option value="">All Statuses</option>
+            {% for item in statuses %}
+            <option value="{{ item }}" {% if selected_status == item %}selected{% endif %}>
+                {{ item }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <button class="asset-btn" type="submit">Search</button>
+        <a class="asset-reset" href="{{ url_for('auth.plant_machinery') }}">Reset</a>
+    </form>
+
+    <div class="asset-table-wrap">
+        <table class="asset-table">
+            <thead>
+                <tr>
+                    <th>S.No</th>
+                    <th>Machine Details</th>
+                    <th>Make / Model</th>
+                    <th>Serial / Reg. No</th>
+                    <th>Site</th>
+                    <th>Year</th>
+                    <th>Operational Status</th>
+                    <th>Registered Owner</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for asset in assets %}
+                <tr>
+                    <td class="asset-sno">{{ asset.source_sno }}</td>
+                    <td>
+                        <div class="asset-main">{{ asset.machine_type or '—' }}</div>
+                        <div class="asset-muted">Asset ID: {{ asset.asset_id }}</div>
+                    </td>
+                    <td>
+                        <div class="asset-main">{{ asset.make_manufacturer or '—' }}</div>
+                        <div class="asset-muted">{{ asset.model_description or '—' }}</div>
+                    </td>
+                    <td>{{ asset.serial_registration_no or '—' }}</td>
+                    <td>{{ asset.site_name or '—' }}</td>
+                    <td>{{ asset.yom or '—' }}</td>
+                    <td>
+                        {% set state = (asset.operational_status or '').strip() %}
+                        {% if state == 'Working' %}
+                            <span class="asset-status status-working">Working</span>
+                        {% elif state == 'Idle' %}
+                            <span class="asset-status status-idle">Idle</span>
+                        {% elif state == 'Breakdown' %}
+                            <span class="asset-status status-breakdown">Breakdown</span>
+                        {% else %}
+                            <span class="asset-status status-blank">Not Specified</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ asset.registered_owner or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="asset-empty">No plant or machinery records found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="asset-pagination">
+        <div>
+            Showing {{ pagination.first or 0 }}–{{ pagination.last or 0 }}
+            of {{ pagination.total }} records
+        </div>
+        <div class="asset-pages">
+            {% if pagination.has_prev %}
+            <a href="{{ url_for('auth.plant_machinery', page=pagination.prev_num, search=search, machine_type=selected_type, status=selected_status) }}">Previous</a>
+            {% endif %}
+            <span class="current">{{ pagination.page }} / {{ pagination.pages or 1 }}</span>
+            {% if pagination.has_next %}
+            <a href="{{ url_for('auth.plant_machinery', page=pagination.next_num, search=search, machine_type=selected_type, status=selected_status) }}">Next</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
